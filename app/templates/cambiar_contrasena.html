@@ -1,0 +1,66 @@
+
+{% extends "base.html" %}
+
+{% block title %}Cambiar contraseña | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="login-contenedor">
+    <div class="login-tarjeta">
+        <h1>Cambiar contraseña</h1>
+        <p>Por seguridad, confirma tu contraseña actual.</p>
+
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+                {% for categoria, mensaje in mensajes %}
+                    <p class="mensaje {{ categoria }}">
+                        {{ mensaje }}
+                    </p>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST"
+              action="{{ url_for('autenticacion.cambiar_contrasena') }}">
+
+            <label for="contrasena_actual">
+                Contraseña actual
+            </label>
+            <input
+                type="password"
+                id="contrasena_actual"
+                name="contrasena_actual"
+                autocomplete="current-password"
+                required
+            >
+
+            <label for="contrasena_nueva">
+                Nueva contraseña
+            </label>
+            <input
+                type="password"
+                id="contrasena_nueva"
+                name="contrasena_nueva"
+                minlength="12"
+                autocomplete="new-password"
+                required
+            >
+
+            <label for="confirmacion">
+                Confirmar nueva contraseña
+            </label>
+            <input
+                type="password"
+                id="confirmacion"
+                name="confirmacion"
+                minlength="12"
+                autocomplete="new-password"
+                required
+            >
+
+            <button type="submit">
+                Actualizar contraseña
+            </button>
+        </form>
+    </div>
+</section>
+{% endblock %}

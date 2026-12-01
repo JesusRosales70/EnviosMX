@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}Solicitar cotización | EnvíoMX{% endblock %}
+
+{% block content %}
+
+<section class="cotizar-contenedor">
+
+    <div class="cotizar-encabezado">
+        <p class="etiqueta">COTIZACIÓN NACIONAL</p>
+        <h1>Prepara tu envío</h1>
+        <p>
+            Completa la información para registrar tu solicitud
+            y consultar el importe base del servicio seleccionado.
+        </p>
+    </div>
+
+    {% if resultado %}
+
+        <div class="cotizar-mensaje exito" role="status">
+            <h2>¡Solicitud registrada correctamente!</h2>
+
+            <p>
+                Tu número de folio es:
+                <strong>{{ resultado["folio"] }}</strong>
+            </p>
+
+            <p>
+                Servicio: <strong>{{ resultado["nombre_servicio"] }}</strong>
+            </p>
+
+            <p>
+                Importe base estimado:
+                <strong>
+                    ${{ "%.2f"|format(resultado["importe_estimado"]) }} MXN
+                </strong>
+            </p>
+
+            <p>
+                Guarda tu folio para identificar esta solicitud.
+                La cotización queda registrada para su revisión.
+            </p>
+
+            <a class="boton" href="{{ url_for('principal.inicio') }}">
+                Volver al catálogo
+            </a>
+        </div>
+
+    {% else %}
+
+        {% if error %}
+            <div class="cotizar-mensaje error" role="alert">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <form
+            class="formulario-cotizacion"
+            method="POST"
+            action="{{ url_for('cotizaciones.cotizar') }}"
+        >
+
+            <fieldset>
+                <legend>1. Datos de contacto</legend>
+
+                <div class="campo">
+                    <label for="nombre_completo">Nombre completo *</label>
+                    <input
+                        type="text"
+                        id="nombre_completo"
+                        name="nombre_completo"
+                        maxlength="120"
+                        value="{{ datos.get('nombre_completo', '') }}"
+                        autocomplete="name"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="correo">Correo electrónico *</label>
+                    <input
+                        type="email"
+                        id="correo"
+                        name="correo"
+                        maxlength="150"
+                        value="{{ datos.get('correo', '') }}"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="telefono">Teléfono *</label>
+                    <input
+                        type="tel"
+                        id="telefono"
+                        name="telefono"
+                        maxlength="20"
+                        value="{{ datos.get('telefono', '') }}"
+                        autocomplete="tel"
+                        required
+                    >
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>2. Selecciona tu servicio</legend>
+
+                <div class="campo">
+                    <label for="id_servicio">Tipo de envío *</label>
+
+                    <select id="id_servicio" name="id_servicio" required>
+                        <option value="">Selecciona una opción</option>
+
+                        {% for servicio in servicios %}
+                            <option
+                                value="{{ servicio['id_servicio'] }}"
+                                {% if servicio_seleccionado == servicio['id_servicio'] %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ servicio["nombre"] }} —
+                                ${{ "%.2f"|format(servicio["precio_base"]) }} MXN de base
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>3. Dirección de origen</legend>
+
+                <div class="campo campo-completo">
+                    <label for="origen_direccion">Calle, número y colonia *</label>
+                    <input
+                        type="text"
+                        id="origen_direccion"
+                        name="origen_direccion"
+                        maxlength="200"
+                        value="{{ datos.get('origen_direccion', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="origen_ciudad">Ciudad o municipio *</label>
+                    <input
+                        type="text"
+                        id="origen_ciudad"
+                        name="origen_ciudad"
+                        maxlength="100"
+                        value="{{ datos.get('origen_ciudad', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="origen_estado">Estado *</label>
+                    <input
+                        type="text"
+                        id="origen_estado"
+                        name="origen_estado"
+                        maxlength="100"
+                        value="{{ datos.get('origen_estado', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="origen_cp">Código postal *</label>
+                    <input
+                        type="text"
+                        id="origen_cp"
+                        name="origen_cp"
+                        maxlength="5"
+                        pattern="[0-9]{5}"
+                        inputmode="numeric"
+                        value="{{ datos.get('origen_cp', '') }}"
+                        placeholder="Ej. 34000"
+                        required
+                    >
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>4. Dirección de destino</legend>
+
+                <div class="campo campo-completo">
+                    <label for="destino_direccion">Calle, número y colonia *</label>
+                    <input
+                        type="text"
+                        id="destino_direccion"
+                        name="destino_direccion"
+                        maxlength="200"
+                        value="{{ datos.get('destino_direccion', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="destino_ciudad">Ciudad o municipio *</label>
+                    <input
+                        type="text"
+                        id="destino_ciudad"
+                        name="destino_ciudad"
+                        maxlength="100"
+                        value="{{ datos.get('destino_ciudad', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="destino_estado">Estado *</label>
+                    <input
+                        type="text"
+                        id="destino_estado"
+                        name="destino_estado"
+                        maxlength="100"
+                        value="{{ datos.get('destino_estado', '') }}"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="destino_cp">Código postal *</label>
+                    <input
+                        type="text"
+                        id="destino_cp"
+                        name="destino_cp"
+                        maxlength="5"
+                        pattern="[0-9]{5}"
+                        inputmode="numeric"
+                        value="{{ datos.get('destino_cp', '') }}"
+                        placeholder="Ej. 06000"
+                        required
+                    >
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>5. Características del paquete</legend>
+
+                <div class="campo">
+                    <label for="peso_kg">Peso en kilogramos *</label>
+                    <input
+                        type="number"
+                        id="peso_kg"
+                        name="peso_kg"
+                        min="0.01"
+                        step="0.01"
+                        value="{{ datos.get('peso_kg', '') }}"
+                        placeholder="Ej. 2.5"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="largo_cm">Largo (cm)</label>
+                    <input
+                        type="number"
+                        id="largo_cm"
+                        name="largo_cm"
+                        min="0.01"
+                        step="0.01"
+                        value="{{ datos.get('largo_cm', '') }}"
+                        placeholder="Opcional"
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="ancho_cm">Ancho (cm)</label>
+                    <input
+                        type="number"
+                        id="ancho_cm"
+                        name="ancho_cm"
+                        min="0.01"
+                        step="0.01"
+                        value="{{ datos.get('ancho_cm', '') }}"
+                        placeholder="Opcional"
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="alto_cm">Alto (cm)</label>
+                    <input
+                        type="number"
+                        id="alto_cm"
+                        name="alto_cm"
+                        min="0.01"
+                        step="0.01"
+                        value="{{ datos.get('alto_cm', '') }}"
+                        placeholder="Opcional"
+                    >
+                </div>
+            </fieldset>
+
+            <p class="formulario-nota">
+                * Campos obligatorios. El importe mostrado es un precio
+                base de referencia y podrá requerir revisión.
+            </p>
+
+            <button type="submit" class="boton boton-enviar">
+                Enviar solicitud de cotización
+            </button>
+
+        </form>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

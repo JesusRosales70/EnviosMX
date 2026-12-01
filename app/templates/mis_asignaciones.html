@@ -1,0 +1,73 @@
+
+{% extends "base.html" %}
+
+{% block title %}Mis asignaciones | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="historial-contenedor">
+    <div class="historial-encabezado">
+        <h1>Mis asignaciones</h1>
+        <p>Solicitudes de cotización asignadas a tu cuenta.</p>
+    </div>
+
+    {% if cotizaciones %}
+    <div class="tabla-contenedor">
+        <table class="tabla-cotizaciones">
+            <thead>
+                <tr>
+                    <th>Folio</th>
+                    <th>Cliente</th>
+                    <th>Servicio</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th>Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cotizaciones %}
+                <tr>
+                    <th>Acción</th>
+    <td>{{ cotizacion.folio }}</td>
+    <td>{{ cotizacion.cliente }}</td>
+    <td>{{ cotizacion.servicio }}</td>
+    <td>{{ cotizacion.estado }}</td>
+
+    <td>
+        {% if cotizacion.estado == "solicitada" %}
+            <form
+                method="POST"
+                action="{{ url_for(
+                    'cotizaciones.enviar_cotizacion',
+                    id_cotizacion=cotizacion.id_cotizacion
+                ) }}"
+            >
+                <button type="submit">
+                    Marcar como enviada
+                </button>
+            </form>
+        {% else %}
+            —
+        {% endif %}
+    </td>
+
+    <td>
+        <a href="{{ url_for(
+            'cotizaciones.detalle_cotizacion',
+            id_cotizacion=cotizacion.id_cotizacion
+        ) }}">
+            Ver detalle
+        </a>
+    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="historial-vacio">
+        <h2>No tienes solicitudes asignadas</h2>
+        <p>Cuando un administrador te asigne una cotización, aparecerá aquí.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

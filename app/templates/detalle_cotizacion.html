@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Detalle de cotización | EnvíoMX{% endblock %}
+
+{% block content %}
+
+<section class="historial-contenedor">
+
+    <div class="historial-encabezado">
+        <p class="etiqueta">DETALLE DE SOLICITUD</p>
+        <h1>{{ cotizacion["folio"] }}</h1>
+        <p>
+            Revisa los datos de contacto, las direcciones y el paquete.
+        </p>
+    </div>
+
+    <div class="detalle-grid">
+
+        <article class="detalle-tarjeta">
+            <h2>Información del cliente</h2>
+            <p><strong>Nombre:</strong> {{ cotizacion["nombre_completo"] }}</p>
+            <p><strong>Correo:</strong> {{ cotizacion["correo"] }}</p>
+            <p><strong>Teléfono:</strong> {{ cotizacion["telefono"] or "No registrado" }}</p>
+        </article>
+
+        <article class="detalle-tarjeta">
+            <h2>Servicio solicitado</h2>
+            <p><strong>Servicio:</strong> {{ cotizacion["servicio"] }}</p>
+            <p>
+                <strong>Tiempo de referencia:</strong>
+                {% if cotizacion["tiempo_estimado_dias"] %}
+                    {{ cotizacion["tiempo_estimado_dias"] }} días
+                {% else %}
+                    Por confirmar
+                {% endif %}
+            </p>
+            <p>
+                <strong>Importe base:</strong>
+                ${{ "%.2f"|format(cotizacion["importe_estimado"]) }} MXN
+            </p>
+            <p><strong>Estado:</strong> {{ cotizacion["estado"]|capitalize }}</p>
+            <p>
+                <strong>Fecha de registro:</strong>
+                {{ cotizacion["fecha_creacion"].strftime("%d/%m/%Y %H:%M") }}
+            </p>
+        </article>
+
+        <article class="detalle-tarjeta">
+            <h2>Dirección de origen</h2>
+            <p>{{ cotizacion["origen_direccion"] }}</p>
+            <p>
+                {{ cotizacion["origen_ciudad"] }},
+                {{ cotizacion["origen_estado"] }}
+            </p>
+            <p><strong>Código postal:</strong> {{ cotizacion["origen_cp"] }}</p>
+        </article>
+
+        <article class="detalle-tarjeta">
+            <h2>Dirección de destino</h2>
+            <p>{{ cotizacion["destino_direccion"] }}</p>
+            <p>
+                {{ cotizacion["destino_ciudad"] }},
+                {{ cotizacion["destino_estado"] }}
+            </p>
+            <p><strong>Código postal:</strong> {{ cotizacion["destino_cp"] }}</p>
+        </article>
+
+        <article class="detalle-tarjeta">
+            <h2>Características del paquete</h2>
+            <p><strong>Peso:</strong> {{ cotizacion["peso_kg"] }} kg</p>
+            <p>
+                <strong>Dimensiones:</strong>
+                {% if cotizacion["largo_cm"] and cotizacion["ancho_cm"] and cotizacion["alto_cm"] %}
+                    {{ cotizacion["largo_cm"] }} ×
+                    {{ cotizacion["ancho_cm"] }} ×
+                    {{ cotizacion["alto_cm"] }} cm
+                {% else %}
+                    Dimensiones incompletas o no registradas
+                {% endif %}
+            </p>
+        </article>
+        {% if session.get("rol") in [
+    "analista",
+    "gerente",
+    "administrador"
+] %}
+    <a href="{{ url_for(
+        'cotizaciones.historial_cotizacion',
+        id_cotizacion=cotizacion.id_cotizacion
+    ) }}">
+        Ver historial de estados
+    </a>
+{% endif %}
+    </div>
+
+    <a class="boton" href="{{ url_for('cotizaciones.historial_cotizaciones') }}">
+        Volver al historial
+    </a>
+
+</section>
+
+{% endblock %}

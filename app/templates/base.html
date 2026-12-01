@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EnvíoMX | Envíos nacionales{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body>
+    <header class="encabezado">
+        <a class="logo" href="{{ url_for('principal.inicio') }}">Envío<span>MX</span></a>
+
+        <nav class="navegacion">
+            <a href="{{ url_for('principal.inicio') }}">Inicio</a>
+            <a href="{{ url_for('principal.inicio') }}#servicios">Servicios</a>
+            <a href="{{ url_for('cotizaciones.cotizar') }}">Cotizar envío</a>
+            <a href="{{ url_for('principal.inicio') }}#como-funciona">Cómo funciona</a>
+            <a href="{{ url_for('principal.inicio') }}#contacto">Contacto</a>
+
+            {% if session.get("id_usuario") %}
+                {% set rol = session.get("rol") %}
+
+                {% if rol in ["analista", "gerente", "administrador"] %}
+                    <a href="{{ url_for('cotizaciones.historial_cotizaciones') }}">Historial de cotizaciones</a>
+                {% endif %}
+
+                {% if rol == "cliente" %}
+                    <a href="{{ url_for('cotizaciones.mis_cotizaciones') }}">Mis cotizaciones</a>
+                {% elif rol == "vendedor_especialista" %}
+                    <a href="{{ url_for('asignaciones.mis_asignaciones') }}">Mis asignaciones</a>
+                {% elif rol == "administrador" %}
+                    <a href="{{ url_for('usuarios.administrar_usuarios') }}">Administrar usuarios</a>
+                    <a href="{{ url_for('asignaciones.administrar_asignaciones') }}">Asignar cotizaciones</a>
+                    <a href="{{ url_for('administracion.panel_administrativo') }}">Panel administrativo</a>
+                {% endif %}
+
+                <span>{{ session.get("nombre_completo") }}</span>
+                <a href="{{ url_for('autenticacion.cambiar_contrasena') }}">Cambiar contraseña</a>
+                <a href="{{ url_for('autenticacion.logout') }}">Cerrar sesión</a>
+            {% else %}
+                <a href="{{ url_for('autenticacion.login') }}">Iniciar sesión</a>
+            {% endif %}
+        </nav>
+
+        {% if request.endpoint == 'autenticacion.login' %}
+            <a class="boton boton-pequeno" href="{{ url_for('principal.inicio') }}#servicios">Ver servicios</a>
+        {% elif not session.get("id_usuario") %}
+            <a class="boton boton-pequeno" href="{{ url_for('autenticacion.login') }}">Iniciar sesión</a>
+        {% endif %}
+    </header>
+
+    <main>
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+                {% for categoria, mensaje in mensajes %}
+                    <p class="mensaje {{ categoria }}">{{ mensaje }}</p>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="pie">
+        <a class="logo" href="{{ url_for('principal.inicio') }}">Envío<span>MX</span></a>
+        <p>Proyecto académico de Desarrollo Web · 2026</p>
+    </footer>
+</body>
+</html>
