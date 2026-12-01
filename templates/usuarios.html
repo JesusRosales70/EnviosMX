@@ -1,0 +1,88 @@
+
+{% extends "base.html" %}
+
+{% block title %}Administrar usuarios | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="historial-contenedor">
+    <div class="historial-encabezado">
+        <h1>Administración de usuarios</h1>
+        <p>Consulta y administra el estado de las cuentas.</p>
+    </div>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% if mensajes %}
+            {% for categoria, mensaje in mensajes %}
+                <p class="mensaje {{ categoria }}">
+                    {{ mensaje }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="tabla-contenedor">
+        <table class="tabla-cotizaciones">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Correo</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for usuario in usuarios %}
+                <tr>
+                    <td>{{ usuario.nombre_completo }}</td>
+                    <td>{{ usuario.correo }}</td>
+                    <td>{{ usuario.nombre_rol }}</td>
+                    <td>{{ usuario.estado_cuenta }}</td>
+                    <td>
+                        {% if usuario.id_usuario != session.get("id_usuario") %}
+                            {% if usuario.estado_cuenta == "pendiente"
+                                  or usuario.estado_cuenta == "bloqueada" %}
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'cambiar_estado_usuario',
+                                          id_usuario=usuario.id_usuario
+                                      ) }}">
+                                    <input type="hidden"
+                                           name="estado"
+                                           value="activa">
+                                    <button type="submit">
+                                        Activar
+                                    </button>
+                                </form>
+                            {% elif usuario.estado_cuenta == "activa" %}
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'cambiar_estado_usuario',
+                                          id_usuario=usuario.id_usuario
+                                      ) }}">
+                                    <input type="hidden"
+                                           name="estado"
+                                           value="bloqueada">
+                                    <button type="submit">
+                                        Bloquear
+                                    </button>
+                                </form>
+                            {% endif %}
+                        {% else %}
+                            <span>Cuenta actual</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5">
+                        No hay usuarios registrados.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

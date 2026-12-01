@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Historial de cotizaciones | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="historial-contenedor">
+    <div class="historial-encabezado">
+        <p class="etiqueta">GESTIÓN DE SOLICITUDES</p>
+        <h1>Historial de cotizaciones</h1>
+        <p>Consulta las solicitudes registradas en el sistema.</p>
+    </div>
+
+    <div class="historial-resumen">
+        <div>
+            <span>Total de solicitudes</span>
+            <strong>{{ cotizaciones|length }}</strong>
+        </div>
+    </div>
+
+    {% if cotizaciones %}
+        <div class="tabla-contenedor">
+            <table class="tabla-cotizaciones">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Importe estimado</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Detalle</th>
+                        <th>Historial</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cotizaciones %}
+                    <tr>
+                        <td><strong>{{ c["folio"] }}</strong></td>
+                        <td>{{ c["nombre_completo"] }}<small>{{ c["correo"] }}</small></td>
+                        <td>{{ c["servicio"] }}</td>
+                        <td>${{ "%.2f"|format(c["importe_estimado"]) }} MXN</td>
+                        <td><span class="estado-cotizacion">{{ c["estado"]|capitalize }}</span></td>
+                        <td>{{ c["fecha_creacion"].strftime("%d/%m/%Y %H:%M") }}</td>
+                        <td>
+                            <a class="enlace-detalle" href="{{ url_for('detalle_cotizacion', id_cotizacion=c['id_cotizacion']) }}">Ver detalle</a>
+                        </td>
+                        <td>
+                            <a class="enlace-detalle" href="{{ url_for('historial_cotizacion', id_cotizacion=c['id_cotizacion']) }}">Ver historial</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="historial-vacio">
+            <h2>No hay cotizaciones registradas</h2>
+            <p>Cuando se envíe una solicitud, aparecerá en esta página.</p>
+            <a class="boton" href="{{ url_for('cotizar') }}">Crear una cotización de prueba</a>
+        </div>
+    {% endif %}
+
+    <a class="enlace-regreso" href="{{ url_for('inicio') }}">Volver al inicio</a>
+</section>
+{% endblock %}

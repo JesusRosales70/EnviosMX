@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Mis cotizaciones | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="historial-contenedor">
+    <div class="historial-encabezado">
+        <h1>Mis cotizaciones</h1>
+        <p>Consulta el estado y los detalles de tus solicitudes.</p>
+    </div>
+
+    {% if cotizaciones %}
+        <div class="tabla-contenedor">
+            <table class="tabla-cotizaciones">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Servicio</th>
+                        <th>Importe estimado</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Detalle</th>
+                        <th>Decisión</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cotizaciones %}
+                    <tr>
+                        <td>{{ c.folio }}</td>
+                        <td>{{ c.servicio }}</td>
+                        <td>${{ "%.2f"|format(c.importe_estimado) }}</td>
+                        <td>{{ c.estado }}</td>
+                        <td>{{ c.fecha_creacion }}</td>
+                        <td>
+                            <a href="{{ url_for(
+                                'detalle_cotizacion',
+                                id_cotizacion=c.id_cotizacion
+                            ) }}">
+                                Ver detalle
+                            </a>
+                        </td>
+                        <td>
+                            {% if c.estado == "enviada" %}
+                                <form
+                                    method="POST"
+                                    action="{{ url_for(
+                                        'decidir_cotizacion',
+                                        id_cotizacion=c.id_cotizacion
+                                    ) }}"
+                                >
+                                    <button
+                                        type="submit"
+                                        name="decision"
+                                        value="aceptada"
+                                    >
+                                        Aceptar
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        name="decision"
+                                        value="rechazada"
+                                    >
+                                        Rechazar
+                                    </button>
+                                </form>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="historial-vacio">
+            <h2>Aún no tienes cotizaciones</h2>
+            <p>Cuando solicites un envío, aparecerá aquí.</p>
+            <a href="{{ url_for('cotizar') }}">Cotizar un envío</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

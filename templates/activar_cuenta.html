@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Activar cuenta | EnvíoMX{% endblock %}
+
+{% block content %}
+<section class="login-contenedor">
+    <div class="login-tarjeta">
+        <h1>Activa tu cuenta</h1>
+        <p>Hola {{ nombre }}. Establece una contraseña para comenzar a utilizar tu cuenta de EnvíoMX.</p>
+
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+                <div class="login-mensajes">
+                    {% for categoria, mensaje in mensajes %}
+                        <p class="mensaje {{ categoria }}">{{ mensaje }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <label for="contrasena">Nueva contraseña</label>
+            <input
+                type="password"
+                id="contrasena"
+                name="contrasena"
+                minlength="12"
+                autocomplete="new-password"
+                required
+            >
+
+            <label for="confirmacion">Confirmar contraseña</label>
+            <input
+                type="password"
+                id="confirmacion"
+                name="confirmacion"
+                minlength="12"
+                autocomplete="new-password"
+                required
+            >
+
+            <p>La contraseña debe tener al menos 12 caracteres.</p>
+            <button type="submit">Activar cuenta</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
