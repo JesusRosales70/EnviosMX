@@ -22,8 +22,9 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 load_dotenv()
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
-app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL")
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "clave_secreta_desarrollo_enviosmx")
+# Configurado directamente para SQLite (crea enviosmx.db dentro de la carpeta instance)
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///enviosmx.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 # Configuración SMTP: los datos sensibles se obtienen desde .env.
@@ -47,8 +48,6 @@ def crear_token_cuenta(id_usuario, proposito, password_hash=None):
     serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
     datos = {"id_usuario": id_usuario, "proposito": proposito}
 
-    # El identificador invalida los enlaces de recuperación anteriores
-    # cuando la contraseña cambia, sin exponer el hash en el enlace.
     if proposito == "recuperacion" and password_hash:
         clave = app.config["SECRET_KEY"].encode("utf-8")
         huella = hmac.new(
@@ -115,6 +114,8 @@ def enviar_correo(destinatario, asunto, cuerpo):
             "No fue posible enviar el correo a %s.", destinatario
         )
         return False
+
+
 def requiere_sesion(*roles_permitidos):
     def decorador(funcion):
         @wraps(funcion)
@@ -135,13 +136,14 @@ def requiere_sesion(*roles_permitidos):
 
     return decorador
 
+
 @app.route("/")
 def inicio():
     consulta = text("""
         SELECT id_servicio, nombre, descripcion,
                tiempo_estimado_dias, precio_base
         FROM servicios
-        WHERE activo = TRUE
+        WHERE activo = 1
         ORDER BY id_servicio
     """)
 
@@ -219,6 +221,7 @@ def login():
             return redirect(url_for("inicio"))
 
     return render_template("login.html")
+
 
 @app.route("/activar-cuenta/<token>", methods=["GET", "POST"])
 def activar_cuenta(token):
@@ -301,8 +304,6 @@ def recuperar_contrasena():
             {"correo": correo}
         ).mappings().first()
 
-        # Se muestra el mismo mensaje exista o no la cuenta, para no revelar
-        # qué direcciones están registradas en EnvíoMX.
         if usuario and usuario["password_hash"]:
             token = crear_token_cuenta(
                 usuario["id_usuario"],
@@ -413,24 +414,25 @@ def logout():
     flash("Has cerrado sesión.", "correcto")
     return redirect(url_for("login"))
 
+
 @app.route("/prueba-db")
 def prueba_db():
     try:
         resultado = db.session.execute(
-            text("SELECT DATABASE()")
+            text("SELECT sqlite_version()")
         ).scalar_one()
 
         return (
-            "Conexion exitosa con MySQL. "
-            f"Base de datos activa: {resultado}"
+            "Conexion exitosa con SQLite. "
+            f"Versión activa: {resultado}"
         )
 
     except Exception:
         db.session.rollback()
-        app.logger.exception("Error al conectar con MySQL")
+        app.logger.exception("Error al conectar con SQLite")
 
         return (
-            "No se pudo conectar con MySQL. "
+            "No se pudo conectar con SQLite. "
             "Revisa la terminal de Flask."
         ), 500
 
@@ -441,7 +443,7 @@ def cotizar():
         SELECT id_servicio, nombre, descripcion,
                tiempo_estimado_dias, precio_base
         FROM servicios
-        WHERE activo = TRUE
+        WHERE activo = 1
         ORDER BY id_servicio
     """)
 
@@ -552,7 +554,7 @@ def cotizar():
                     SELECT id_servicio, nombre, precio_base
                     FROM servicios
                     WHERE id_servicio = :id_servicio
-                      AND activo = TRUE
+                      AND activo = 1
                 """),
                 {"id_servicio": servicio_seleccionado}
             ).mappings().first()
@@ -572,7 +574,7 @@ def cotizar():
                 if not rol_cliente:
                     error = (
                         "No se encontró el rol cliente. "
-                        "Verifica los datos iniciales de MySQL."
+                        "Verifica los datos iniciales de la base de datos."
                     )
 
                 else:
@@ -744,7 +746,6 @@ def cotizar():
 
                             db.session.commit()
 
-                            # Notificar al cliente que su solicitud fue registrada.
                             cuerpo_correo = (
                                 f"Hola {nombre},\n\n"
                                 "Tu solicitud de cotización fue registrada correctamente "
@@ -769,8 +770,6 @@ def cotizar():
                                     folio
                                 )
 
-                            # Las cuentas nuevas o pendientes sin contraseña reciben
-                            # un enlace para activar su acceso y definir su contraseña.
                             if necesita_activacion:
                                 token_activacion = crear_token_cuenta(
                                     id_usuario, "activacion"
@@ -824,6 +823,7 @@ def cotizar():
         datos=request.form,
         servicio_seleccionado=servicio_seleccionado
     )
+
 
 @app.route("/cotizaciones")
 @requiere_sesion(
@@ -914,10 +914,10 @@ def detalle_cotizacion(id_cotizacion):
     rol = session.get("rol")
 
     roles_internos = (
-    "analista",
-    "gerente",
-    "administrador"
-)
+        "analista",
+        "gerente",
+        "administrador"
+    )
     if rol == "cliente":
         if cotizacion["id_usuario"] != session["id_usuario"]:
             return "No tienes permiso para consultar esta cotización.", 403
@@ -928,13 +928,13 @@ def detalle_cotizacion(id_cotizacion):
 
     elif rol not in roles_internos:
         return "No tienes permiso para consultar esta cotización.", 403
-    
+
     return render_template(
         "detalle_cotizacion.html",
         cotizacion=cotizacion
     )
-    
-    
+
+
 @app.route("/cambiar-contrasena", methods=["GET", "POST"])
 @requiere_sesion()
 def cambiar_contrasena():
@@ -1101,25 +1101,22 @@ def mis_cotizaciones():
         "mis_cotizaciones.html",
         cotizaciones=cotizaciones
     )
-    
+
+
 @app.route(
     "/mis-cotizaciones/<int:id_cotizacion>/decision",
     methods=["POST"]
 )
 @requiere_sesion("cliente")
 def decidir_cotizacion(id_cotizacion):
-
     decision = request.form.get("decision", "").strip()
 
-    # Solo se permiten estas dos decisiones.
     if decision not in ("aceptada", "rechazada"):
         flash("La decisión seleccionada no es válida.", "error")
         return redirect(url_for("mis_cotizaciones"))
 
     id_usuario = session["id_usuario"]
 
-    # Comprobar que la cotización pertenece al cliente
-    # y que ya fue enviada por el vendedor.
     consulta = text("""
         SELECT c.id_cotizacion
         FROM cotizaciones AS c
@@ -1144,41 +1141,40 @@ def decidir_cotizacion(id_cotizacion):
             "o todavía no está disponible para decidir.",
             "error"
         )
-
         return redirect(url_for("mis_cotizaciones"))
-    
+
     # Registrar la decisión del cliente.
     db.session.execute(
-    text("""
-        INSERT INTO historial_estados_cotizacion (
-            id_cotizacion,
-            id_usuario,
-            estado_anterior,
-            estado_nuevo
-        )
-        VALUES (
-            :id_cotizacion,
-            :id_usuario,
-            'enviada',
-            :estado_nuevo
-        )
-    """),
-    {
-        "id_cotizacion": id_cotizacion,
-        "id_usuario": id_usuario,
-        "estado_nuevo": decision
-    }
-)
+        text("""
+            INSERT INTO historial_estados_cotizacion (
+                id_cotizacion,
+                id_usuario,
+                estado_anterior,
+                estado_nuevo
+            )
+            VALUES (
+                :id_cotizacion,
+                :id_usuario,
+                'enviada',
+                :estado_nuevo
+            )
+        """),
+        {
+            "id_cotizacion": id_cotizacion,
+            "id_usuario": id_usuario,
+            "estado_nuevo": decision
+        }
+    )
 
-    # Actualizar únicamente la cotización validada.
+    # Sintaxis compatible con SQLite (sin UPDATE ... JOIN)
     actualizacion = text("""
-        UPDATE cotizaciones AS c
-        JOIN clientes AS cl
-            ON c.id_cliente = cl.id_cliente
-        SET c.estado = :decision
-        WHERE c.id_cotizacion = :id_cotizacion
-          AND cl.id_usuario = :id_usuario
-          AND c.estado = 'enviada'
+        UPDATE cotizaciones
+        SET estado = :decision
+        WHERE id_cotizacion = :id_cotizacion
+          AND estado = 'enviada'
+          AND id_cliente IN (
+              SELECT id_cliente FROM clientes WHERE id_usuario = :id_usuario
+          )
     """)
 
     db.session.execute(
@@ -1346,17 +1342,15 @@ def mis_asignaciones():
         cotizaciones=cotizaciones
     )
 
+
 @app.route(
     "/cotizaciones/<int:id_cotizacion>/enviar",
     methods=["POST"]
 )
 @requiere_sesion("vendedor_especialista")
 def enviar_cotizacion(id_cotizacion):
-
     id_vendedor = session["id_usuario"]
 
-    # Verificar que la cotización exista,
-    # esté asignada al vendedor y siga solicitada.
     consulta = text("""
         SELECT
             c.id_cotizacion,
@@ -1390,30 +1384,29 @@ def enviar_cotizacion(id_cotizacion):
             "o ya fue procesada.",
             "error"
         )
-
         return redirect(url_for("mis_asignaciones"))
-    # Registrar el cambio de estado.
+
     db.session.execute(
-    text("""
-        INSERT INTO historial_estados_cotizacion (
-            id_cotizacion,
-            id_usuario,
-            estado_anterior,
-            estado_nuevo
-        )
-        VALUES (
-            :id_cotizacion,
-            :id_usuario,
-            'solicitada',
-            'enviada'
-        )
-    """),
-    {
-        "id_cotizacion": id_cotizacion,
-        "id_usuario": id_vendedor
-    }
-)
-    # Cambiar el estado a enviada.
+        text("""
+            INSERT INTO historial_estados_cotizacion (
+                id_cotizacion,
+                id_usuario,
+                estado_anterior,
+                estado_nuevo
+            )
+            VALUES (
+                :id_cotizacion,
+                :id_usuario,
+                'solicitada',
+                'enviada'
+            )
+        """),
+        {
+            "id_cotizacion": id_cotizacion,
+            "id_usuario": id_vendedor
+        }
+    )
+
     actualizacion = text("""
         UPDATE cotizaciones
         SET estado = 'enviada'
@@ -1432,7 +1425,6 @@ def enviar_cotizacion(id_cotizacion):
 
     db.session.commit()
 
-    # Avisar al cliente que la cotización ya está disponible en su cuenta.
     cuerpo_correo = (
         f"Hola {cotizacion['nombre_cliente']},\n\n"
         "Tenemos buenas noticias: un vendedor de EnvíoMX ha preparado "
@@ -1463,7 +1455,6 @@ def enviar_cotizacion(id_cotizacion):
     return redirect(url_for("mis_asignaciones"))
 
 
-
 @app.route("/cotizaciones/<int:id_cotizacion>/historial")
 @requiere_sesion(
     "analista",
@@ -1471,7 +1462,6 @@ def enviar_cotizacion(id_cotizacion):
     "administrador"
 )
 def historial_cotizacion(id_cotizacion):
-
     consulta = text("""
         SELECT
             h.estado_anterior,
@@ -1496,19 +1486,14 @@ def historial_cotizacion(id_cotizacion):
         id_cotizacion=id_cotizacion
     )
 
+
 @app.route("/panel-administrativo")
 @requiere_sesion("administrador")
 def panel_administrativo():
-
-    # Total de cotizaciones.
     total_cotizaciones = db.session.execute(
-        text("""
-            SELECT COUNT(*)
-            FROM cotizaciones
-        """)
+        text("SELECT COUNT(*) FROM cotizaciones")
     ).scalar()
 
-    # Cotizaciones agrupadas por estado.
     consulta_estados = text("""
         SELECT estado, COUNT(*) AS cantidad
         FROM cotizaciones
@@ -1519,7 +1504,6 @@ def panel_administrativo():
         consulta_estados
     ).mappings().all()
 
-    # Inicializar todos los estados en cero.
     cotizaciones_por_estado = {
         "solicitada": 0,
         "enviada": 0,
@@ -1528,23 +1512,20 @@ def panel_administrativo():
         "vencida": 0
     }
 
-    # Agregar los resultados obtenidos de MySQL.
     for resultado in resultados_estados:
         cotizaciones_por_estado[resultado["estado"]] = (
             resultado["cantidad"]
         )
 
-    # Cotizaciones sin vendedor asignado.
     pendientes_asignacion = db.session.execute(
         text("""
             SELECT COUNT(*)
             FROM cotizaciones
             WHERE id_vendedor IS NULL
-              AND estado = 'solicitada' 
+              AND estado = 'solicitada'
         """)
     ).scalar()
 
-    # Total de clientes registrados.
     total_clientes = db.session.execute(
         text("""
             SELECT COUNT(*)
@@ -1555,7 +1536,6 @@ def panel_administrativo():
         """)
     ).scalar()
 
-    # Vendedores especialistas activos.
     vendedores_activos = db.session.execute(
         text("""
             SELECT COUNT(*)
@@ -1567,33 +1547,10 @@ def panel_administrativo():
         """)
     ).scalar()
 
-    # Obtener las últimas cinco cotizaciones.
-    consulta_recientes = text("""
-        SELECT
-            c.id_cotizacion,
-            c.folio,
-            u.nombre_completo AS cliente,
-            s.nombre AS servicio,
-            c.estado,
-            c.fecha_creacion,
-            c.id_vendedor
-        FROM cotizaciones AS c
-        JOIN clientes AS cl
-            ON c.id_cliente = cl.id_cliente
-        JOIN usuarios AS u
-            ON cl.id_usuario = u.id_usuario
-        JOIN servicios AS s
-            ON c.id_servicio = s.id_servicio
-        ORDER BY c.fecha_creacion DESC
-        LIMIT 5
-    """)
-
-    # Filtros del panel administrativo.
     fecha_inicio = request.args.get("fecha_inicio", "").strip()
     fecha_fin = request.args.get("fecha_fin", "").strip()
     estado_filtro = request.args.get("estado", "").strip()
 
-    # Validar el estado seleccionado.
     estados_validos = [
         "solicitada",
         "enviada",
@@ -1605,7 +1562,6 @@ def panel_administrativo():
     if estado_filtro not in estados_validos:
         estado_filtro = ""
 
-    # Construir la consulta de cotizaciones recientes.
     consulta_recientes = """
         SELECT
             c.id_cotizacion,
@@ -1654,18 +1610,15 @@ def panel_administrativo():
         text(consulta_recientes),
         parametros_recientes
     ).mappings().all()
-    
-    # Cotizaciones registradas durante los últimos seis meses.
+
+    # Sintaxis compatible con SQLite (strftime y date)
     consulta_mensual = text("""
         SELECT
-            DATE_FORMAT(fecha_creacion, '%Y-%m') AS mes,
+            strftime('%Y-%m', fecha_creacion) AS mes,
             COUNT(*) AS cantidad
         FROM cotizaciones
-        WHERE fecha_creacion >= DATE_SUB(
-            DATE_FORMAT(CURDATE(), '%Y-%m-01'),
-            INTERVAL 5 MONTH
-        )
-        GROUP BY DATE_FORMAT(fecha_creacion, '%Y-%m')
+        WHERE fecha_creacion >= date('now', 'start of month', '-5 months')
+        GROUP BY strftime('%Y-%m', fecha_creacion)
         ORDER BY mes ASC
     """)
 
@@ -1681,7 +1634,7 @@ def panel_administrativo():
     cantidades_mensuales = [
         resultado["cantidad"]
         for resultado in resultados_mensuales
-    ]    
+    ]
 
     return render_template(
         "panel_administrativo.html",
@@ -1698,11 +1651,10 @@ def panel_administrativo():
         estado_filtro=estado_filtro
     )
 
+
 @app.route("/panel-administrativo/exportar-excel")
 @requiere_sesion("administrador")
 def exportar_cotizaciones_excel():
-
-    # Obtener filtros enviados desde el panel.
     fecha_inicio = request.args.get("fecha_inicio", "").strip()
     fecha_fin = request.args.get("fecha_fin", "").strip()
     estado_filtro = request.args.get("estado", "").strip()
@@ -1715,7 +1667,6 @@ def exportar_cotizaciones_excel():
         "vencida"
     ]
 
-    # Validar fechas.
     try:
         if fecha_inicio:
             datetime.strptime(fecha_inicio, "%Y-%m-%d")
@@ -1726,14 +1677,12 @@ def exportar_cotizaciones_excel():
     except ValueError:
         return "Formato de fecha inválido.", 400
 
-    # Validar que la fecha inicial no sea posterior a la final.
     if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
         return "La fecha inicial no puede ser posterior a la fecha final.", 400
 
     if estado_filtro not in estados_validos:
         estado_filtro = ""
 
-    # Consulta de cotizaciones.
     consulta = """
         SELECT
             c.folio,
@@ -1789,12 +1738,10 @@ def exportar_cotizaciones_excel():
         parametros
     ).mappings().all()
 
-    # Crear libro de Excel.
     libro = Workbook()
     hoja = libro.active
     hoja.title = "Cotizaciones"
 
-    # Encabezados.
     encabezados = [
         "Folio",
         "Cliente",
@@ -1812,7 +1759,6 @@ def exportar_cotizaciones_excel():
 
     hoja.append(encabezados)
 
-    # Estilo de encabezados.
     for celda in hoja[1]:
         celda.font = Font(
             bold=True,
@@ -1829,8 +1775,12 @@ def exportar_cotizaciones_excel():
             vertical="center"
         )
 
-    # Agregar información.
     for cotizacion in resultados:
+        fecha_val = cotizacion["fecha_creacion"]
+        if hasattr(fecha_val, "strftime"):
+            fecha_texto = fecha_val.strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            fecha_texto = str(fecha_val or "")
 
         hoja.append([
             cotizacion["folio"],
@@ -1843,17 +1793,14 @@ def exportar_cotizaciones_excel():
             float(cotizacion["peso_kg"]),
             float(cotizacion["importe_estimado"]),
             cotizacion["estado"],
-            cotizacion["fecha_creacion"].strftime("%Y-%m-%d %H:%M:%S")
-                if cotizacion["fecha_creacion"] else "",
+            fecha_texto,
             cotizacion["vendedor"] or "Sin asignar"
         ])
 
-    # Formato de columnas numéricas.
     for fila in range(2, hoja.max_row + 1):
         hoja.cell(row=fila, column=8).number_format = '0.00'
         hoja.cell(row=fila, column=9).number_format = '$#,##0.00'
 
-    # Ajustar ancho de columnas.
     for columna in hoja.columns:
         letra = columna[0].column_letter
 
@@ -1867,16 +1814,13 @@ def exportar_cotizaciones_excel():
             35
         )
 
-    # Mejorar navegación en Excel.
     hoja.freeze_panes = "A2"
     hoja.auto_filter.ref = hoja.dimensions
 
-    # Crear archivo en memoria.
     archivo = BytesIO()
     libro.save(archivo)
     archivo.seek(0)
 
-    # Nombre del archivo.
     nombre_archivo = (
         f"reporte_cotizaciones_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     )
@@ -1888,18 +1832,16 @@ def exportar_cotizaciones_excel():
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
 
+
 @app.route("/panel-administrativo/desempeno-vendedores")
 @requiere_sesion("administrador")
 def reporte_desempeno_vendedores():
-
     consulta = text("""
         SELECT
             u.id_usuario,
             u.nombre_completo,
             u.correo,
-
             COUNT(c.id_cotizacion) AS total_asignadas,
-
             COALESCE(
                 SUM(
                     CASE
@@ -1908,7 +1850,6 @@ def reporte_desempeno_vendedores():
                     END
                 ), 0
             ) AS solicitadas,
-
             COALESCE(
                 SUM(
                     CASE
@@ -1917,7 +1858,6 @@ def reporte_desempeno_vendedores():
                     END
                 ), 0
             ) AS enviadas,
-
             COALESCE(
                 SUM(
                     CASE
@@ -1926,7 +1866,6 @@ def reporte_desempeno_vendedores():
                     END
                 ), 0
             ) AS aceptadas,
-
             COALESCE(
                 SUM(
                     CASE
@@ -1935,7 +1874,6 @@ def reporte_desempeno_vendedores():
                     END
                 ), 0
             ) AS rechazadas,
-
             COALESCE(
                 SUM(
                     CASE
@@ -1944,7 +1882,6 @@ def reporte_desempeno_vendedores():
                     END
                 ), 0
             ) AS vencidas,
-
             COALESCE(
                 ROUND(
                     100.0 * SUM(
@@ -1966,24 +1903,18 @@ def reporte_desempeno_vendedores():
                 ),
                 0
             ) AS tasa_aceptacion
-
         FROM usuarios u
-
         INNER JOIN roles r
             ON u.id_rol = r.id_rol
-
         LEFT JOIN cotizaciones c
             ON u.id_usuario = c.id_vendedor
-
         WHERE
             r.nombre_rol = 'vendedor_especialista'
             AND u.estado_cuenta = 'activa'
-
         GROUP BY
             u.id_usuario,
             u.nombre_completo,
             u.correo
-
         ORDER BY
             tasa_aceptacion DESC,
             total_asignadas DESC
@@ -1997,6 +1928,7 @@ def reporte_desempeno_vendedores():
         "desempeno_vendedores.html",
         vendedores=vendedores
     )
+
 
 if __name__ == "__main__":
     app.run(debug=True)
